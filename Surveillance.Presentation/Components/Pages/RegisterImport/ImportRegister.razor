@@ -1,0 +1,187 @@
+@page "/import-register"
+@attribute [Authorize(Roles = "Admin,MO,DEO,UPHCUser,CHCUser,UHWCUser")]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Surveillance.Application.DTOs.RegisterImport
+@using Surveillance.Application.Interfaces.Services
+@using Surveillance.Infrastructure.Services.Ocr
+@inject IRegisterOcrService OcrService
+@inject IRegisterExcelExportService ExcelExportService
+@inject IJSRuntime JS
+
+<PageTitle>Import Hospital Register</PageTitle>
+
+<div class="register-import-page">
+    <div class="register-hero shadow-sm">
+        <div>
+            <div class="eyebrow">Local OCR · NIC friendly</div>
+            <h2>Import Hospital Register From Photo</h2>
+            <p>
+                Upload a mobile photo of the hospital register. The system extracts probable rows locally,
+                lets the operator verify them, and exports Excel for safe review.
+            </p>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mt-4 upload-card">
+        <div class="card-body">
+            <label class="form-label fw-bold">Upload register image / OCR text / CSV</label>
+            <InputFile class="form-control" OnChange="HandleFileSelected" accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff,.txt,.csv" />
+            <div class="form-text mt-2">
+                For tomorrow's office test, you can upload JPG/PNG. If Tesseract is not installed yet, upload a TXT/CSV sample to test the preview and Excel export flow.
+            </div>
+
+            @if (isProcessing)
+            {
+                <div class="alert alert-info mt-3 mb-0">
+                    Processing register locally. Please keep this screen open.
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(errorMessage))
+            {
+                <div class="alert alert-danger mt-3 mb-0">@errorMessage</div>
+            }
+
+            @if (ocrResult?.Warnings?.Any() == true)
+            {
+                <div class="alert alert-warning mt-3 mb-0">
+                    @foreach (var warning in ocrResult.Warnings)
+                    {
+                        <div>@warning</div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (ocrResult is not null)
+    {
+        <div class="row mt-4 g-3">
+            <div class="col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value">@ocrResult.Rows.Count</div>
+                    <div class="metric-label">Rows Detected</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value">@SelectedCount</div>
+                    <div class="metric-label">Rows Selected</div>
+                </div>
+            </div>
+            <div class="col-md-6 d-flex gap-2 justify-content-md-end align-items-center">
+                <button class="btn btn-success px-4" disabled="@(SelectedCount == 0)" @onclick="DownloadExcelAsync">
+                    Export Excel
+                </button>
+                <button class="btn btn-outline-secondary" @onclick="ClearAll">Clear</button>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mt-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <strong>Verify OCR Rows Before Export</strong>
+                <small class="text-muted">Correct spelling/phone/disease before Excel/import.</small>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 register-table">
+                    <thead>
+                        <tr>
+                            <th>Use</th>
+                            <th>Patient Name</th>
+                            <th>Age</th>
+                            <th>Gender</th>
+                            <th>Phone</th>
+                            <th>Disease</th>
+                            <th>Address</th>
+                            <th>Confidence</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in ocrResult.Rows)
+                        {
+                            <tr>
+                                <td><InputCheckbox @bind-Value="row.IsSelected" /></td>
+                                <td><InputText class="form-control form-control-sm" @bind-Value="row.PatientName" /></td>
+                                <td><InputText class="form-control form-control-sm age-box" @bind-Value="row.Age" /></td>
+                                <td><InputText class="form-control form-control-sm gender-box" @bind-Value="row.Gender" /></td>
+                                <td><InputText class="form-control form-control-sm phone-box" @bind-Value="row.Phone" /></td>
+                                <td><InputText class="form-control form-control-sm" @bind-Value="row.DiseaseName" /></td>
+                                <td><InputText class="form-control form-control-sm" @bind-Value="row.Address" /></td>
+                                <td>
+                                    <span class="badge @(row.Confidence >= 0.70m ? "bg-success" : "bg-warning text-dark")">
+                                        @row.Confidence.ToString("0%")
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr class="raw-row">
+                                <td></td>
+                                <td colspan="7"><small><b>Raw OCR:</b> @row.RawText</small></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mt-3 mb-5">
+            <div class="card-header bg-white"><strong>Raw OCR Text</strong></div>
+            <div class="card-body">
+                <pre class="raw-text">@ocrResult.OcrText</pre>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private RegisterOcrResultDto? ocrResult;
+    private bool isProcessing;
+    private string? errorMessage;
+
+    private int SelectedCount => ocrResult?.Rows.Count(r => r.IsSelected) ?? 0;
+
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        errorMessage = null;
+        ocrResult = null;
+        isProcessing = true;
+
+        try
+        {
+            var file = e.File;
+            await using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            ocrResult = await OcrService.ExtractRegisterRowsAsync(stream, file.Name);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private async Task DownloadExcelAsync()
+    {
+        if (ocrResult is null) return;
+
+        var selectedRows = ocrResult.Rows.Where(r => r.IsSelected).ToList();
+        var excelBytes = ExcelExportService.ExportToExcel(selectedRows);
+        var base64 = Convert.ToBase64String(excelBytes);
+        var fileName = $"hospital-register-import-{DateTime.Now:yyyyMMdd-HHmm}.xlsx";
+
+        await JS.InvokeVoidAsync(
+            "registerImportDownload.downloadBase64File",
+            fileName,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            base64);
+    }
+
+    private void ClearAll()
+    {
+        ocrResult = null;
+        errorMessage = null;
+    }
+}

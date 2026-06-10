@@ -1,0 +1,58 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\Prameela\\Desktop\\Project\\DiseaseSurveillanceWithLMIS_UnitTestCoverage_10-06-2026\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{125869E8-1F02-A7B5-4344-907CE375558D}|Surveillance.Presentation\\UPHC.SurveillanceDashboard.csproj|c:\\users\\prameela\\desktop\\project\\diseasesurveillancewithlmis_unittestcoverage_10-06-2026\\surveillance.presentation\\wwwroot\\css\\site.css||{A5401142-F49D-43DB-90B1-F57BA349E55C}",
+      "RelativeMoniker": "D:0:0:{125869E8-1F02-A7B5-4344-907CE375558D}|Surveillance.Presentation\\UPHC.SurveillanceDashboard.csproj|solutionrelative:surveillance.presentation\\wwwroot\\css\\site.css||{A5401142-F49D-43DB-90B1-F57BA349E55C}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{125869E8-1F02-A7B5-4344-907CE375558D}|Surveillance.Presentation\\UPHC.SurveillanceDashboard.csproj|c:\\users\\prameela\\desktop\\project\\diseasesurveillancewithlmis_unittestcoverage_10-06-2026\\surveillance.presentation\\components\\pages\\registerimport\\importregister.razor||{40D31677-CBC0-4297-A9EF-89D907823A98}",
+      "RelativeMoniker": "D:0:0:{125869E8-1F02-A7B5-4344-907CE375558D}|Surveillance.Presentation\\UPHC.SurveillanceDashboard.csproj|solutionrelative:surveillance.presentation\\components\\pages\\registerimport\\importregister.razor||{40D31677-CBC0-4297-A9EF-89D907823A98}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 1,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{3ae79031-e1bc-11d0-8f78-00a0c9110057}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "site.css",
+              "DocumentMoniker": "C:\\Users\\Prameela\\Desktop\\Project\\DiseaseSurveillanceWithLMIS_UnitTestCoverage_10-06-2026\\Surveillance.Presentation\\wwwroot\\css\\site.css",
+              "RelativeDocumentMoniker": "Surveillance.Presentation\\wwwroot\\css\\site.css",
+              "ToolTip": "C:\\Users\\Prameela\\Desktop\\Project\\DiseaseSurveillanceWithLMIS_UnitTestCoverage_10-06-2026\\Surveillance.Presentation\\wwwroot\\css\\site.css",
+              "RelativeToolTip": "Surveillance.Presentation\\wwwroot\\css\\site.css",
+              "ViewState": "AgIAANYHAAAAAAAAAAAiwEoIAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003000|",
+              "WhenOpened": "2026-06-10T10:51:46.657Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "ImportRegister.razor",
+              "DocumentMoniker": "C:\\Users\\Prameela\\Desktop\\Project\\DiseaseSurveillanceWithLMIS_UnitTestCoverage_10-06-2026\\Surveillance.Presentation\\Components\\Pages\\RegisterImport\\ImportRegister.razor",
+              "RelativeDocumentMoniker": "Surveillance.Presentation\\Components\\Pages\\RegisterImport\\ImportRegister.razor",
+              "ToolTip": "C:\\Users\\Prameela\\Desktop\\Project\\DiseaseSurveillanceWithLMIS_UnitTestCoverage_10-06-2026\\Surveillance.Presentation\\Components\\Pages\\RegisterImport\\ImportRegister.razor",
+              "RelativeToolTip": "Surveillance.Presentation\\Components\\Pages\\RegisterImport\\ImportRegister.razor",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA4AAAAgAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
+              "WhenOpened": "2026-06-10T10:28:18.312Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

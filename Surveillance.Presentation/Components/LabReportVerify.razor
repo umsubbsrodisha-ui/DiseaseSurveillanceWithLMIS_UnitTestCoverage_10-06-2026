@@ -1,0 +1,54 @@
+﻿@page "/lab-report/verify/{CaseRecordId:int}"
+
+@using MediatR
+@using Surveillance.Application.DTOs
+@using Surveillance.Application.Features.Lab.Queries
+
+@inject IMediator Mediator
+
+<PageTitle>Verify Lab Report</PageTitle>
+
+@if (isLoading)
+{
+    <div class="alert alert-info">Verifying report...</div>
+}
+else if (report == null)
+{
+    <div class="alert alert-danger">
+        Invalid report. No laboratory report found for this case.
+    </div>
+}
+else
+{
+    <div class="card shadow-sm p-4">
+        <h3 class="text-success fw-bold">✅ Report Verified</h3>
+
+        <hr />
+
+        <p><strong>Case ID:</strong> #@report.CaseRecordId</p>
+        <p><strong>Patient:</strong> @report.PatientName</p>
+        <p><strong>Disease:</strong> @report.DiseaseName</p>
+        <p><strong>Facility:</strong> @report.FacilityName</p>
+        <p><strong>Status:</strong> @(report.IsVerified ? "Verified" : "Pending Verification")</p>
+        <p><strong>Generated:</strong> @DateTime.Now.ToString("dd MMM yyyy hh:mm tt")</p>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int CaseRecordId { get; set; }
+
+    private bool isLoading = true;
+    private CaseLabReportDto? report;
+
+    protected override async Task OnInitializedAsync()
+    {
+        report = await Mediator.Send(
+            new GetCaseLabReportByCaseIdQuery
+            {
+                CaseRecordId = CaseRecordId
+            });
+
+        isLoading = false;
+    }
+}

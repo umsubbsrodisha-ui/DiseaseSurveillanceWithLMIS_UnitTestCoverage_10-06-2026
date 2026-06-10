@@ -1,0 +1,2295 @@
+﻿@page "/patiententry"
+@attribute [Authorize(Roles = "UPHCUser,CHCUser,UHWCUser,MO,DEO,Admin")]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Identity
+@using MediatR
+@using Surveillance.Application.Features.Cases.Commands
+@using Surveillance.Application.Features.Cases.Queries
+@using Surveillance.Application.Features.MasterData.Queries
+@using Surveillance.Domain.Entities
+@inject IJSRuntime JSRuntime
+
+@inject IMediator Mediator
+@inject AuthenticationStateProvider AuthStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Patient Entry</PageTitle>
+
+<div class="container-fluid facility-page">
+
+    @if (isLoading)
+    {
+        <div class="loading-card shadow-sm">
+            <div class="spinner-border text-primary me-3"></div>
+            <span class="fw-semibold">Loading master data...</span>
+        </div>
+    }
+    else
+    {
+        <div class="case-header shadow-sm">
+            <div>
+                <div class="case-title-section">
+                    <h2 class="case-title">
+                        <i class="bi bi-person-plus-fill me-2"></i>
+                        New Case Registration
+                    </h2>
+
+                    <span class="status-badge status-danger">
+                        Surveillance Entry
+                    </span>
+                </div>
+
+                <div class="case-subtitle">
+                    Facility : @facilityName
+                </div>
+            </div>
+        </div>
+
+        <div class="case-card shadow-sm">
+            <EditForm Model="caseEntry" OnSubmit="HandleSubmit">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="section-card">
+                  @*   <div class="section-title">
+                        <i class="bi bi-person-fill me-2"></i>
+                        Patient Information
+                    </div> *@
+
+                    <div class="section-title">
+                        <div class="section-icon">
+                            <i class="bi bi-person-vcard-fill"></i>
+                        </div>
+
+                        <div>
+                            <div class="section-heading">
+                                Patient Information
+                            </div>
+
+                            <div class="section-subheading">
+                                Enter patient's basic details
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="details-grid">
+
+                        <div class="detail-item">
+                            <div class="detail-label">
+                                <i class="bi bi-person-fill me-2"></i>
+                                <b>Patient Name</b>
+                            </div>
+                            <InputText @bind-Value="caseEntry.PatientName"
+                                       class="form-control" />
+                                       
+                            <ValidationMessage For="@(() => caseEntry.PatientName)" />
+                        </div>
+
+                        <div class="detail-item">
+                            <div class="detail-label">
+                                <i class="bi bi-telephone-fill me-2"></i>
+                                <b>Phone Number</b>
+                            </div>
+                            <InputText @bind-Value="caseEntry.Phone"
+                                       class="form-control" />
+                            <ValidationMessage For="@(() => caseEntry.Phone)" />
+                        </div>
+
+                        <div class="detail-item">
+                            <div class="detail-label">
+                                <i class="bi bi-calendar-heart-fill me-2"></i>
+                                <b>Date Of Birth</b>
+                            </div>
+                            <InputDate @bind-Value="caseEntry.DateOfBirth"
+                                       class="form-control" />
+
+                            <ValidationMessage For="@(() => caseEntry.DateOfBirth)" />
+                        
+                        </div>
+
+                        <div class="detail-item age-card">
+
+                            <div class="detail-label">
+                                <i class="bi bi-calendar2-heart me-2"></i>
+                                <b>Age</b>
+                            </div>
+
+                            <div class="age-value">
+                                @(CalculatedAge?.ToString() ?? "--")
+                            </div>
+
+                            <div class="age-text">
+                                <b>Years</b>
+                            </div>
+
+                        </div>
+
+                     
+                        <div class="detail-item">
+                            <div class="detail-label">
+                                <i class="bi bi-gender-ambiguous me-2"></i>
+                                Gender
+                            </div>
+
+                            <InputSelect @bind-Value="caseEntry.Gender"
+                                         class="form-select">
+                                <option value="">-- Select Gender --</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </InputSelect>
+
+                            <ValidationMessage For="@(() => caseEntry.Gender)" />
+                        </div>
+
+
+
+
+
+
+
+
+                        <div class="detail-item">
+                            <div class="detail-label">
+                                <i class="bi bi-shield-plus me-2"></i>
+                                <b>Disease</b>
+                            </div>
+
+                            <InputSelect @bind-Value="caseEntry.DiseaseId"
+                                         class="form-select">
+
+                                <option value="0">
+                                    -- Select Disease --
+                                </option>
+
+                                @foreach (var disease in diseases)
+                                {
+                                    <option value="@disease.Id">
+                                        @disease.Name
+                                    </option>
+                                }
+
+                            </InputSelect>
+
+                            <ValidationMessage For="@(() => caseEntry.DiseaseId)" />
+                        </div>
+
+                
+
+                        <div class="detail-item">
+                            <div class="detail-label">
+                                <i class="bi bi-calendar-event-fill me-2"></i>
+                                <b>Symptom Start Date</b>
+                            </div>
+                            <InputDate @bind-Value="caseEntry.OnsetDate"
+                                       class="form-control" />
+                            <ValidationMessage For="@(() => caseEntry.OnsetDate)" />
+                        </div>
+
+                        <div class="detail-item">
+                            <div class="detail-label">
+                                <i class="bi bi-journal-medical me-2"></i>
+                                <b>Date Reported</b>
+                            </div>
+                            <InputDate @bind-Value="caseEntry.DateReported"
+                                       class="form-control" />
+                            <ValidationMessage For="@(() => caseEntry.DateReported)" />
+                        </div>
+
+
+
+
+
+
+
+                    </div>
+
+
+
+
+                    <div class="section-card address-section-card">
+
+                        <div class="section-title">
+                            <div class="section-icon">
+                                <i class="bi bi-geo-alt-fill"></i>
+                            </div>
+
+                            <div>
+                                <div class="section-heading">
+                                    <b>Patient Address / Locality</b>
+                                </div>
+
+                                <div class="section-subheading">
+                                    Capture exact locality for GIS heat map and outbreak clustering
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="details-grid">
+
+                            <div class="detail-item">
+                                <div class="detail-label">
+                                    <i class="bi bi-house-door-fill me-2"></i>
+                                    <b>House / Street</b>
+                                </div>
+                                <InputText @bind-Value="caseEntry.HouseNoOrStreet" 
+                                           class="form-control" />
+                                <ValidationMessage For="@(() => caseEntry.HouseNoOrStreet)" />
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">
+                                    <i class="bi bi-pin-map-fill me-2"></i>
+                                    <b>Locality</b>
+                                </div>
+                                <InputText @bind-Value="caseEntry.Locality" 
+                                           class="form-control" />
+                                <ValidationMessage For="@(() => caseEntry.Locality)" />
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">
+                                    <i class="bi bi-signpost-2-fill me-2"></i>
+                                    <b>Ward</b>
+                                </div>
+                                <InputText @bind-Value="caseEntry.Ward" 
+                                           class="form-control" />
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">
+                                    <i class="bi bi-buildings-fill me-2"></i>
+                                    <b>City</b>
+                                </div>
+                                <InputText @bind-Value="caseEntry.City" 
+                                           class="form-control" />
+                                <ValidationMessage For="@(() => caseEntry.City)" />
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">
+                                    <i class="bi bi-map-fill me-2"></i>
+                                    <b>District</b>
+                                </div>
+                                <InputText @bind-Value="caseEntry.District" 
+                                           class="form-control" />
+                                <ValidationMessage For="@(() => caseEntry.District)" />
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">
+                                    <i class="bi bi-globe-asia-australia me-2"></i>
+                                    <b>State</b>
+                                </div>
+                                <InputText @bind-Value="caseEntry.State" 
+                                           class="form-control" />
+                                <ValidationMessage For="@(() => caseEntry.State)" />
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">
+                                    <i class="bi bi-mailbox2-flag me-2"></i>
+                                    <b>Pincode</b>
+                                </div>
+                                <InputText @bind-Value="caseEntry.Pincode"  
+                                           class="form-control" />
+                                <ValidationMessage For="@(() => caseEntry.Pincode)" />
+                            </div>
+
+                        </div>
+
+                        <div class="mt-3">
+                            <div class="detail-label">
+                                <b><i class="bi bi-card-text me-2"></i></b>
+                                <b> Full Address</b>
+                            </div>
+
+                           @*  <div style="color:red;font-weight:bold">
+                                @FullAddress
+                            </div> *@
+                           
+
+
+                             <textarea class="form-control address-textarea"
+                                      rows="3"
+                                      readonly>@FullAddress</textarea> 
+
+                        @*     <InputTextArea @bind-Value="caseEntry.AddressOfPatient"
+                                           class="form-control address-textarea"
+                                           rows="3" readonly  /> *@
+
+                            <ValidationMessage For="@(() => caseEntry.AddressOfPatient)" />
+                        </div>
+
+                        <div class="address-help-box mt-3">
+                            <i class="bi bi-info-circle-fill me-2"></i>
+                            These address fields will be used later for geocoding and GIS heat map clustering.
+                        </div>
+
+                    </div>
+
+
+                 @*    <div class="mt-3">
+                        <div class="detail-label">
+                            <i class="bi bi-geo-alt-fill me-2"></i>
+                            <b>Patient Address</b>
+                        </div>
+
+                        <InputTextArea @bind-Value="caseEntry.AddressOfPatient"
+                                       class="form-control"
+                                       rows="3" />
+                        <ValidationMessage For="@(() => caseEntry.AddressOfPatient)" />
+                    </div> *@
+
+
+
+
+
+
+                </div>
+
+                <div class="section-card">
+                    <div class="section-title">
+                        <i class="bi bi-clipboard2-pulse-fill me-2"></i>
+                        <b>Symptoms</b>
+                    </div>
+
+                    <div class="row">
+                        @foreach (var symptom in symptoms)
+                        {
+                            <div class="col-md-3 mb-3">
+                                <div class="detail-item">
+                                    <div class="form-check">
+
+                                        <input type="checkbox"
+                                               class="form-check-input"
+                                               checked="@selectedSymptomIds.Contains(symptom.Id)"
+                                               @onchange="async (e) => await OnSymptomChanged(symptom.Id, e)" />
+
+                                        <label class="form-check-label ms-2 fw-semibold">
+                                            @symptom.Name
+                                        </label>
+
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @if (showSelectionErrors && !selectedSymptomIds.Any())
+                        {
+                            <div class="text-danger small fw-semibold mt-2">
+                                <b>Please select at least one symptom.</b>
+                            </div>
+                        }
+                      
+                    </div>
+                </div>
+
+                <div class="section-card">
+                    <div class="section-title">
+                        <i class="bi bi-droplet-fill me-2"></i>
+                        <b>Required Samples</b>
+                    </div>
+
+                    <div class="row">
+
+
+                        @foreach (var sample in sampleTypes)
+                        {
+                            <div class="col-md-3 mb-3">
+                                <div class="detail-item">
+                                    <div class="form-check">
+
+                                        <input type="checkbox"
+                                               class="form-check-input"
+                                               checked="@selectedSampleTypeIds.Contains(sample.Id)"
+                                               @onchange="(e) => OnSampleChanged(sample.Id, e)" />
+
+                                        <label class="form-check-label ms-2 fw-semibold">
+                                            @sample.Name
+                                        </label>
+
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @if (showSelectionErrors && !selectedSampleTypeIds.Any())
+                        {
+                            <div class="text-danger small fw-semibold mt-2">
+                                <b>Please select at least one sample type.</b>
+                            </div>
+                        }
+                      
+                    </div>
+                </div>
+
+                <div class="section-card">
+                    <div class="section-title">
+                        <i class="bi bi-eyedropper me-2"></i>
+                        <b> Recommended Lab Tests</b>
+                    </div>
+
+                    <div class="row">
+
+                        @foreach (var test in labTests)
+                        {
+                            <div class="col-md-3 mb-3">
+                                <div class="detail-item">
+                                    <div class="form-check">
+
+                                        <input type="checkbox"
+                                               class="form-check-input"
+                                               checked="@selectedLabTestIds.Contains(test.Id)"
+                                               @onchange="(e) => OnLabTestChanged(test.Id, e)" />
+
+                                        <label class="form-check-label ms-2 fw-semibold">
+                                            @test.Name
+                                        </label>
+
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @if (showSelectionErrors && !selectedLabTestIds.Any())
+                        {
+                            <div class="text-danger small fw-semibold mt-2">
+                                Please select at least one lab test.
+                            </div>
+                        }
+                      
+                    </div>
+                </div>
+                <div class="mt-4">
+
+                    <button type="submit"
+                            class="btn-edit"
+                            disabled="@isSaving">
+
+                        @if (isSaving)
+                        {
+                            <span>
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                Saving...
+                            </span>
+                        }
+                        else
+                        {
+                            <span>
+                                <i class="bi bi-save-fill me-2"></i>
+                                Save Case Record
+                            </span>
+                        }
+                    </button>
+
+                 
+               
+                </div>
+           
+
+            </EditForm>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="custom-alert-overlay">
+            <div class="custom-alert-box @(success ? "success" : "error")">
+                <div class="alert-icon">
+                    @(success ? "✔️" : "❌")
+                </div>
+
+                <div class="alert-text">
+                    @message
+                </div>
+
+                <button class="alert-close"
+                        @onclick="CloseAlert">
+                    OK
+                </button>
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+
+    private string FullAddress =>
+    string.Join(", ",
+        new[]
+        {
+            caseEntry.HouseNoOrStreet,
+            caseEntry.Locality,
+            string.IsNullOrWhiteSpace(caseEntry.Ward)
+                ? null
+                : $"Ward {caseEntry.Ward}",
+            caseEntry.City,
+            caseEntry.District,
+            caseEntry.State
+        }
+        .Where(x => !string.IsNullOrWhiteSpace(x)))
+    +
+    (string.IsNullOrWhiteSpace(caseEntry.Pincode)
+        ? ""
+        : $" - {caseEntry.Pincode}");
+
+    private List<Disease> diseases = new();
+    private CreateCaseCommand caseEntry = new();
+
+    private List<Symptom> symptoms = new();
+    private List<SampleType> sampleTypes = new();
+    private List<LabTest> labTests = new();
+
+    private List<int> selectedSymptomIds = new();
+    private List<int> selectedSampleTypeIds = new();
+    private List<int> selectedLabTestIds = new();
+
+    private bool isLoading = true;
+    private bool isSaving = false;
+    private string? message;
+    private bool success;
+    private string facilityName = "";
+    //   private bool IsSubmitDisabled =>
+    // isSaving ||
+    // string.IsNullOrWhiteSpace(caseEntry.PatientName) ||
+    // string.IsNullOrWhiteSpace(caseEntry.Phone) ||
+    // string.IsNullOrWhiteSpace(caseEntry.DiseaseName) ||
+    // string.IsNullOrWhiteSpace(caseEntry.AddressOfPatient) ||
+    // !selectedSymptomIds.Any() ||
+    // !selectedSampleTypeIds.Any() ||
+    // !selectedLabTestIds.Any() ||
+    // caseEntry.FacilityId <= 0;
+    private bool showSelectionErrors = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+
+        diseases = await Mediator.Send(new GetAllDiseasesQuery());
+        symptoms = await Mediator.Send(new GetAllSymptomsQuery());
+
+        sampleTypes = await Mediator.Send(new GetAllSampleTypesQuery());
+
+        labTests = await Mediator.Send(new GetAllLabTestsQuery());
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+
+        var user = authState.User;
+
+        var appUser = await UserManager.GetUserAsync(user);
+
+        if (appUser != null)
+        {
+            caseEntry.UserId = appUser.Id;
+            caseEntry.FacilityId = appUser.FacilityId ?? 0;
+            facilityName = $"Facility #{appUser.FacilityId}";
+        }
+
+        caseEntry.DateReported = DateTime.Today;
+        caseEntry.OnsetDate = DateTime.Today;
+
+
+
+
+
+
+        isLoading = false;
+
+
+
+
+    }
+
+
+    private int? CalculatedAge
+    {
+        get
+        {
+            if (caseEntry.DateOfBirth == null)
+                return null;
+
+            var today = DateTime.Today;
+            var dob = caseEntry.DateOfBirth.Value.Date;
+
+            if (dob > today)
+                return null;
+
+            var age = today.Year - dob.Year;
+
+            if (dob > today.AddYears(-age))
+                age--;
+
+            return age;
+        }
+    }
+
+
+
+    private async Task  OnSymptomChanged(int symptomId, ChangeEventArgs e)
+    {
+        var isChecked = e.Value is bool value && value;
+        //  await JSRuntime.InvokeVoidAsync(
+        // "console.log",
+        // $"Symptom changed: {symptomId}, Checked={isChecked}");
+        if (isChecked)
+        {
+            if (!selectedSymptomIds.Contains(symptomId))
+            {
+                selectedSymptomIds.Add(symptomId);
+            }
+        }
+        else
+        {
+            selectedSymptomIds.Remove(symptomId);
+        }
+
+
+    }
+
+
+
+
+
+    private void OnSampleChanged(int sampleId, ChangeEventArgs e)
+    {
+        var isChecked = e.Value is bool value && value;
+
+        if (isChecked)
+        {
+            if (!selectedSampleTypeIds.Contains(sampleId))
+            {
+                selectedSampleTypeIds.Add(sampleId);
+            }
+        }
+        else
+        {
+            selectedSampleTypeIds.Remove(sampleId);
+        }
+    }
+
+
+
+    private void OnLabTestChanged(int labTestId, ChangeEventArgs e)
+    {
+        var isChecked = e.Value is bool value && value;
+
+        if (isChecked)
+        {
+            if (!selectedLabTestIds.Contains(labTestId))
+            {
+                selectedLabTestIds.Add(labTestId);
+            }
+        }
+        else
+        {
+            selectedLabTestIds.Remove(labTestId);
+        }
+    }
+
+
+    private async Task HandleSubmit(EditContext editContext)
+    {
+        if (isSaving)
+            return;
+
+        showSelectionErrors = true;
+
+        caseEntry.SymptomIds = selectedSymptomIds.ToList();
+        caseEntry.SampleTypeIds = selectedSampleTypeIds.ToList();
+        caseEntry.LabTestIds = selectedLabTestIds.ToList();
+
+        caseEntry.AddressOfPatient = FullAddress;
+
+        var isValid = editContext.Validate();
+        
+
+        if (!isValid)
+            return;
+
+        await HandleSave();
+    }
+
+
+
+    private async Task HandleSave()
+    {
+
+
+        //     await JSRuntime.InvokeVoidAsync(
+        // "console.log",
+        // $"SAVE CLICKED: Symptoms={selectedSymptomIds.Count}, Samples={selectedSampleTypeIds.Count}, Tests={selectedLabTestIds.Count}");
+
+
+        if (isSaving)
+            return;
+
+
+        // showSelectionErrors = true;
+
+        // caseEntry.SymptomIds = selectedSymptomIds.ToList();
+        // caseEntry.SampleTypeIds = selectedSampleTypeIds.ToList();
+        // caseEntry.LabTestIds = selectedLabTestIds.ToList();
+
+        if (!caseEntry.SymptomIds.Any())
+        {
+            success = false;
+            message = "Please select at least one symptom.";
+            return;
+        }
+
+        if (!caseEntry.SampleTypeIds.Any())
+        {
+            success = false;
+            message = "Please select at least one sample type.";
+            return;
+        }
+
+        if (!caseEntry.LabTestIds.Any())
+        {
+            success = false;
+            message = "Please select at least one lab test.";
+            return;
+        }
+
+
+
+        isSaving = true;
+
+        try
+        {
+            var caseId = await Mediator.Send(caseEntry);
+
+            success = true;
+            message = $"Case successfully registered. Case ID : {caseId}";
+
+            var userId = caseEntry.UserId;
+            var facilityId = caseEntry.FacilityId;
+
+            selectedSymptomIds.Clear();
+            selectedSampleTypeIds.Clear();
+            selectedLabTestIds.Clear();
+
+            showSelectionErrors = false;
+
+            caseEntry = new CreateCaseCommand
+            {
+                UserId = userId,
+                FacilityId = facilityId,
+
+                DateReported = DateTime.Today,
+                OnsetDate = DateTime.Today,
+                DateOfBirth = null,
+
+                DiseaseId = 0,
+                Gender = string.Empty,
+
+                HouseNoOrStreet = string.Empty,
+                Locality = string.Empty,
+                Ward = string.Empty,
+                City = string.Empty,
+                District = string.Empty,
+                State = string.Empty,
+                Pincode = string.Empty,
+
+                Latitude = null,
+                Longitude = null,
+
+                AddressOfPatient = string.Empty
+            };
+
+
+
+        }
+        catch (Exception ex)
+        {
+            success = false;
+            message = ex.InnerException?.Message ?? ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+
+
+
+
+
+
+    private void BuildFullAddress()
+    {
+       caseEntry.AddressOfPatient =
+        string.Join(", ",
+                new[]
+                {
+                caseEntry.HouseNoOrStreet,
+                caseEntry.Locality,
+                string.IsNullOrWhiteSpace(caseEntry.Ward)
+                    ? null
+                    : $"Ward {caseEntry.Ward}",
+                caseEntry.City,
+                caseEntry.District,
+                caseEntry.State
+                }
+                .Where(x => !string.IsNullOrWhiteSpace(x)))
+            +
+            (string.IsNullOrWhiteSpace(caseEntry.Pincode)
+                ? ""
+                : $" - {caseEntry.Pincode}");
+    }
+
+
+
+    private void CloseAlert()
+    {
+        message = null;
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@* @page "/patiententry"
+@attribute [Authorize(Roles = "UPHCUser,CHCUser,UHWCUser,Admin")]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Identity
+@using MediatR
+@using Surveillance.Application.Features.Cases.Commands
+@using Surveillance.Domain.Entities
+
+@inject IMediator Mediator
+@inject AuthenticationStateProvider AuthStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Case Entry</PageTitle>
+
+<div class="container mt-4">
+    <EditForm Model="caseEntry" OnValidSubmit="HandleSave" class="card p-4">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <h4>Enter Case Details (@uphcName)</h4>
+
+        <div class="mb-3">
+            <label>Patient Name</label>
+            <InputText @bind-Value="caseEntry.PatientName" class="form-control" />
+        </div>
+
+        <div class="mb-3">
+            <label>Phone Number</label>
+            <InputText @bind-Value="caseEntry.Phone" class="form-control" />
+        </div>
+
+        <div class="mb-3">
+            <label>Date when symptoms started</label>
+            <InputDate @bind-Value="caseEntry.OnsetDate"
+                       class="form-control"
+                       max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+        </div>
+
+        <div class="mb-3">
+            <label>Date of Patient Visit</label>
+            <InputDate @bind-Value="caseEntry.DateReported"
+                       class="form-control"
+                       max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+        </div>
+
+        <div class="mb-3">
+            <label>Symptoms</label>
+            <InputTextArea @bind-Value="caseEntry.Symptoms"
+                           class="form-control"
+                           rows="3" />
+        </div>
+
+        <div class="mb-3">
+            <label>Disease</label>
+            <InputSelect @bind-Value="selectedDisease" class="form-control">
+                <option value="">-- Select Disease --</option>
+                @foreach (var d in outbreakDiseases)
+                {
+                    <option value="@d">@d</option>
+                }
+                <option value="Other">Other</option>
+            </InputSelect>
+        </div>
+
+        @if (selectedDisease == "Other")
+        {
+            <div class="mb-3">
+                <label>Enter Disease Name</label>
+                <InputText @bind-Value="caseEntry.DiseaseName" class="form-control" />
+            </div>
+        }
+
+        <div class="mb-3">
+            <label>Address</label>
+            <InputTextArea @bind-Value="caseEntry.AddressOfPatient"
+                           class="form-control"
+                           rows="2" />
+        </div>
+
+        <button type="submit" class="btn btn-success btn-lg" disabled="@isSaving">
+            @(isSaving ? "Saving..." : "Save Case Record")
+        </button>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="custom-alert-overlay">
+            <div class="custom-alert-box @(success ? "success" : "error")">
+                <div class="alert-icon">
+                    @(success ? "✔️" : "❌")
+                </div>
+                <div class="alert-text">
+                    @message
+                </div>
+                <button class="alert-close" @onclick="CloseAlert">OK</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    CreateCaseCommand caseEntry = new();
+    string? message = "";
+    bool success = false;
+    bool isSaving = false;
+    string uphcName = "";
+    string selectedDisease = "";
+
+    List<string> outbreakDiseases = new()
+    {
+        "Dengue","Malaria","Chikungunya","Zika Virus Disease","COVID-19",
+        "Influenza (ILI/SARI)","Tuberculosis","Measles","Rubella",
+        "Varicella (Chickenpox)","Mumps","Diphtheria",
+        "Pertussis (Whooping Cough)","Acute Flaccid Paralysis (Polio)",
+        "Meningitis","AES/JE","Cholera","ADD","Typhoid",
+        "Hepatitis A & E","Hepatitis B","Hepatitis C","Leptospirosis",
+        "Scrub Typhus","Rabies","Tetanus","Plague","Anthrax","Brucellosis",
+        "Kala-azar","Filariasis","Leprosy","HIV/AIDS","HFMD"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        var appUser = await UserManager.GetUserAsync(user);
+
+        if (appUser?.FacilityId != null)
+        {
+            // Set user info in command
+            caseEntry.UserId = appUser.Id;
+            caseEntry.FacilityId = appUser.FacilityId.Value;
+            uphcName = "Facility " +appUser?.FacilityId;
+        }
+    }
+
+    private async Task HandleSave()
+    {
+        if (isSaving) return;
+        isSaving = true;
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(selectedDisease))
+            {
+                message = "Please select a disease!";
+                success = false;
+                return;
+            }
+
+            caseEntry.DiseaseName = selectedDisease == "Other"
+                ? caseEntry.DiseaseName
+                : selectedDisease;
+
+            var caseId = await Mediator.Send(caseEntry);
+
+            success = true;
+            message = "Case saved successfully!";
+
+            caseEntry = new CreateCaseCommand
+            {
+                UserId = caseEntry.UserId,
+                FacilityId = caseEntry.FacilityId
+            };
+            selectedDisease = "";
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+            success = false;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    void CloseAlert()
+    {
+        message = null;
+    }
+}
+
+ *@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@* @page "/patiententry"
+@attribute [Authorize(Roles = "UPHCUser,CHCUser,UHWCUser,Admin")]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using UPHC.SurveillanceDashboard.Data
+@using UPHC.SurveillanceDashboard.Services
+@using UPHC.SurveillanceDashboard.Models
+
+@inject NotificationService NotifService
+@inject IDbContextFactory<AppDbContext_NOuse> DbFactory
+@inject AuthenticationStateProvider AuthStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Case Entry</PageTitle>
+
+<div class="container mt-4">
+    <EditForm Model="caseRecord" OnValidSubmit="HandleSave" class="card p-4">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <h4>Enter Case Details (@uphcName)</h4>
+
+        <div class="mb-3">
+            <label>Patient Name</label>
+            <InputText @bind-Value="caseRecord.PatientName" class="form-control" />
+            <ValidationMessage For="@(() => caseRecord.PatientName)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Phone Number</label>
+            <InputText @bind-Value="caseRecord.Phone" class="form-control" />
+            <ValidationMessage For="@(() => caseRecord.Phone)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Date when symptoms started</label>
+            <InputDate @bind-Value="caseRecord.OnsetDate"
+                       class="form-control"
+                       max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            <ValidationMessage For="@(() => caseRecord.OnsetDate)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Date of Patient Visit</label>
+            <InputDate @bind-Value="caseRecord.DateReported"
+                       class="form-control"
+                       max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            <ValidationMessage For="@(() => caseRecord.DateReported)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Symptoms</label>
+            <InputTextArea @bind-Value="caseRecord.Symptoms"
+                           class="form-control"
+                           rows="3" />
+            <ValidationMessage For="@(() => caseRecord.Symptoms)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Disease</label>
+            <InputSelect @bind-Value="selectedDisease" class="form-control">
+                <option value="">-- Select Disease --</option>
+
+                @foreach (var d in outbreakDiseases)
+                {
+                    <option value="@d">@d</option>
+                }
+
+                <option value="Other">Other</option>
+            </InputSelect>
+        </div>
+
+        @if (selectedDisease == "Other")
+        {
+            <div class="mb-3">
+                <label>Enter Disease Name</label>
+                <InputText @bind-Value="caseRecord.DiseaseName"
+                           class="form-control" />
+            </div>
+        }
+
+        <div class="mb-3">
+            <label>Address</label>
+            <InputTextArea @bind-Value="caseRecord.AddressOfPatient"
+                           class="form-control"
+                           rows="2" />
+            <ValidationMessage For="@(() => caseRecord.AddressOfPatient)" />
+        </div>
+
+        <button type="submit" class="btn btn-success btn-lg" disabled="@isSaving">
+            @(isSaving ? "Saving..." : "Save Case Record")
+        </button>
+    </EditForm>
+
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="custom-alert-overlay">
+            <div class="custom-alert-box @(success ? "success" : "error")">
+
+                <div class="alert-icon">
+                    @(success ? "✔️" : "❌")
+                </div>
+
+                <div class="alert-text">
+                    @message
+                </div>
+
+                <button class="alert-close" @onclick="CloseAlert">OK</button>
+
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+    CaseRecord caseRecord = new();
+    string? message = "";
+    bool success = false;
+    bool isSaving = false;
+    string uphcName = "";
+    string selectedDisease = "";
+
+    List<string> outbreakDiseases = new()
+    {
+        "Dengue","Malaria","Chikungunya","Zika Virus Disease","COVID-19",
+        "Influenza (ILI/SARI)","Tuberculosis","Measles","Rubella",
+        "Varicella (Chickenpox)","Mumps","Diphtheria",
+        "Pertussis (Whooping Cough)","Acute Flaccid Paralysis (Polio)",
+        "Meningitis","AES/JE","Cholera","ADD","Typhoid",
+        "Hepatitis A & E","Hepatitis B","Hepatitis C","Leptospirosis",
+        "Scrub Typhus","Rabies","Tetanus","Plague","Anthrax","Brucellosis",
+        "Kala-azar","Filariasis","Leprosy","HIV/AIDS","HFMD"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        var appUser = await UserManager.GetUserAsync(user);
+
+        if (appUser?.FacilityId != null)
+        {
+            using var db = DbFactory.CreateDbContext();
+            var facility = await db.Facilities.FindAsync(appUser.FacilityId.Value);
+            uphcName = facility?.FacilityName ?? "Unknown Facility"; // ✅ FIXED
+        }
+    }
+
+    private async Task HandleSave()
+    {
+        if (isSaving) return;
+
+        isSaving = true;
+
+        try
+        {
+            using var db = DbFactory.CreateDbContext();
+
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+            var appUser = await UserManager.GetUserAsync(user);
+
+            if (appUser == null || appUser.FacilityId == null)
+            {
+                message = "User or Facility not found!";
+                success = false;
+                return;
+            }
+
+            // Disease handling
+            if (string.IsNullOrWhiteSpace(selectedDisease))
+            {
+                message = "Please select a disease!";
+                success = false;
+                return;
+            }
+
+            caseRecord.DiseaseName = selectedDisease == "Other"
+                ? caseRecord.DiseaseName
+                : selectedDisease;
+
+            // Auto-set communicable
+            caseRecord.IsCommunicable = IsOutbreakDisease(caseRecord.DiseaseName);
+
+            // Date validation
+            if (caseRecord.OnsetDate > DateTime.Today ||
+    caseRecord.DateReported > DateTime.Today ||
+    caseRecord.OnsetDate > caseRecord.DateReported)
+            {
+                message = "Invalid dates!";
+                success = false;
+                return;
+            }
+            // if (caseRecord.OnsetDate > DateTime.Today ||
+            //     !caseRecord.DateReported.HasValue ||
+            //     caseRecord.DateReported > DateTime.Today ||
+            //     caseRecord.OnsetDate > caseRecord.DateReported.Value)
+            // {
+            //     message = "Invalid dates!";
+            //     success = false;
+            //     return;
+            // }
+
+            // Assign system values
+            caseRecord.FacilityId = appUser.FacilityId.Value;
+            caseRecord.UserId = appUser.Id;
+            caseRecord.CreatedDate = DateTime.UtcNow; // ✅ FIXED
+            caseRecord.Status = CaseStatus.Suspected;
+
+            // Before saving, converted dates to UTC
+            caseRecord.OnsetDate = DateTime.SpecifyKind(caseRecord.OnsetDate, DateTimeKind.Utc);
+            caseRecord.DateReported = DateTime.SpecifyKind(caseRecord.DateReported, DateTimeKind.Utc);
+            caseRecord.CreatedDate = DateTime.UtcNow;
+
+
+
+            db.CaseRecords.Add(caseRecord);
+            await db.SaveChangesAsync();
+
+            // 🔔 Notifications
+            if (caseRecord.IsCommunicable)
+            {
+                await NotifService.SendNotification(
+                    caseRecord.Id,
+                    NotificationType.NewCase   // ✅ FIXED ENUM
+                );
+
+                message = $"Case saved. ALERT sent for {caseRecord.DiseaseName}!";
+            }
+            else
+            {
+                message = "Case saved successfully.";
+            }
+
+            await NotifService.NotifyDashboardUpdate();
+
+            success = true;
+
+            caseRecord = new CaseRecord();
+            selectedDisease = "";
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+            success = false;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private bool IsOutbreakDisease(string disease)
+    {
+        return outbreakDiseases
+            .Any(d => d.Equals(disease, StringComparison.OrdinalIgnoreCase));
+    }
+
+
+    void CloseAlert()
+    {
+        message = null;
+    }
+}
+
+
+
+
+ *@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@*  @page "/patient-entry"
+@attribute [Authorize(Roles = "UPHCUser,CHCUser,UHWCuser")]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using UPHC.SurveillanceDashboard.Data
+@using UPHC.SurveillanceDashboard.Services
+@using UPHC.SurveillanceDashboard.Models
+
+@inject NotificationService NotifService
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AuthenticationStateProvider AuthStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Case Entry</PageTitle>
+
+<div class="container mt-4">
+    <EditForm Model="caseRecord" OnValidSubmit="HandleSave" class="card p-4">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <h4>Enter Case Details (@uphcName)</h4>
+
+        <!-- Patient Name -->
+        <div class="mb-3">
+            <label>Patient Name</label>
+            <InputText @bind-Value="caseRecord.PatientName" class="form-control" />
+            <ValidationMessage For="@(() => caseRecord.PatientName)" />
+        </div>
+
+        <!-- Phone -->
+        <div class="mb-3">
+            <label>Phone Number</label>
+            <InputText @bind-Value="caseRecord.Phone" class="form-control" />
+            <ValidationMessage For="@(() => caseRecord.Phone)" />
+        </div>
+
+        <!-- Onset Date -->
+        <div class="mb-3">
+            <label>Date when symptoms started</label>
+            <InputDate @bind-Value="caseRecord.OnsetDate"
+                       class="form-control"
+                       max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            <ValidationMessage For="@(() => caseRecord.OnsetDate)" />
+        </div>
+
+        <!-- Date Reported -->
+        <div class="mb-3">
+            <label>Date of Patient Visit</label>
+            <InputDate @bind-Value="caseRecord.DateReported"
+                       class="form-control"
+                       max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            <ValidationMessage For="@(() => caseRecord.DateReported)" />
+        </div>
+
+        <!-- Symptoms -->
+        <div class="mb-3">
+            <label>Symptoms</label>
+            <InputTextArea @bind-Value="caseRecord.Symptoms"
+                           class="form-control"
+                           rows="3" />
+            <ValidationMessage For="@(() => caseRecord.Symptoms)" />
+        </div>
+
+        <!-- Disease Dropdown -->
+        <div class="mb-3">
+            <label>Disease (Select from list or choose "Other")</label>
+
+            <InputSelect @bind-Value="selectedDisease" class="form-control">
+                <option value="">-- Select Disease --</option>
+
+                @foreach (var d in outbreakDiseases)
+                {
+                    <option value="@d">@d</option>
+                }
+
+                <option value="Other">Other</option>
+            </InputSelect>
+        </div>
+
+        <!-- Other Disease -->
+        @if (selectedDisease == "Other")
+        {
+            <div class="mb-3">
+                <label>Enter Disease Name</label>
+                <InputText @bind-Value="caseRecord.DiseaseName"
+                           class="form-control" />
+            </div>
+        }
+
+        <!-- Address -->
+        <div class="mb-3">
+            <label>Address</label>
+            <InputTextArea @bind-Value="caseRecord.AddressOfPatient"
+                           class="form-control"
+                           rows="2" />
+            <ValidationMessage For="@(() => caseRecord.AddressOfPatient)" />
+        </div>
+
+        <button type="submit" class="btn btn-success btn-lg">
+            Save Case Record
+        </button>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert @(success ? "alert-success" : "alert-danger") mt-3">
+            @message
+        </div>
+    }
+</div>
+
+@code {
+    CaseRecord caseRecord = new();
+    string message = "";
+    bool success = false;
+    string uphcName = "";
+    string selectedDisease = "";
+
+    List<string> outbreakDiseases = new()
+    {
+        "Dengue","Malaria","Chikungunya","Zika Virus Disease","COVID-19",
+        "Influenza (ILI/SARI)","Tuberculosis","Measles","Rubella",
+        "Varicella (Chickenpox)","Mumps","Diphtheria",
+        "Pertussis (Whooping Cough)","Acute Flaccid Paralysis (Polio)",
+        "Meningitis","Acute Encephalitis Syndrome (AES)/Japanese Encephalitis (JE)",
+        "Cholera","Acute Diarrhoeal Disease (ADD)","Enteric Fever (Typhoid)",
+        "Viral Hepatitis A & E","Hepatitis B","Hepatitis C","Leptospirosis",
+        "Scrub Typhus","Rabies","Tetanus","Plague","Anthrax","Brucellosis",
+        "Kala-azar (Visceral Leishmaniasis)","Lymphatic Filariasis",
+        "Leprosy","HIV/AIDS","Hand, Foot and Mouth Disease (HFMD)"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        var appUser = await UserManager.GetUserAsync(user);
+
+        if (appUser?.FacilityId != null)
+        {
+            using var db = DbFactory.CreateDbContext();
+            var facility = await db.Facilities.FindAsync(appUser.FacilityId.Value);
+            uphcName = facility?.facilityName ?? "Unknown Facility";
+        }
+    }
+
+    private async Task HandleSave()
+    {
+        try
+        {
+            using var db = DbFactory.CreateDbContext();
+
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+            var appUser = await UserManager.GetUserAsync(user);
+
+            if (appUser == null)
+            {
+                message = "User not found!";
+                success = false;
+                return;
+            }
+
+            if (appUser.FacilityId == null)
+            {
+                message = "Facility not assigned!";
+                success = false;
+                return;
+            }
+
+            // 🔴 Disease Validation
+            if (string.IsNullOrWhiteSpace(selectedDisease))
+            {
+                message = "Please select a disease!";
+                success = false;
+                return;
+            }
+
+            if (selectedDisease == "Other")
+            {
+                if (string.IsNullOrWhiteSpace(caseRecord.DiseaseName))
+                {
+                    message = "Please enter disease name!";
+                    success = false;
+                    return;
+                }
+            }
+            else
+            {
+                caseRecord.DiseaseName = selectedDisease;
+            }
+
+            // 🔴 Date Validations
+            if (caseRecord.OnsetDate > DateTime.Today)
+            {
+                message = "Onset date cannot be in the future!";
+                success = false;
+                return;
+            }
+
+            if (!caseRecord.DateReported.HasValue)
+            {
+                message = "Please select patient visit date!";
+                success = false;
+                return;
+            }
+
+            if (caseRecord.DateReported > DateTime.Today)
+            {
+                message = "Visit date cannot be in the future!";
+                success = false;
+                return;
+            }
+
+            if (caseRecord.OnsetDate > caseRecord.DateReported.Value)
+            {
+                message = "Onset date cannot be after visit date!";
+                success = false;
+                return;
+            }
+
+            // Assign system values
+            caseRecord.FacilityId = appUser.FacilityId.Value;
+            caseRecord.UserId = appUser.Id;
+            caseRecord.CreatedDate = DateTime.Now;
+            caseRecord.Status = CaseStatus.Suspected;
+
+            db.CaseRecords.Add(caseRecord);
+            await db.SaveChangesAsync();
+
+            await NotifService.NotifyDashboardUpdate();
+
+            if (IsOutbreakDisease(caseRecord.DiseaseName))    //This method checks whether the disease is communicable or not
+            {
+                await NotifService.SendNotification(caseRecord.Id, "Suspected");
+                message = $"Case saved. ALERT sent for {caseRecord.DiseaseName}!";
+            }
+            else
+            {
+                message = "Case saved successfully.";
+            }
+
+            success = true;
+
+            // Reset form
+            caseRecord = new CaseRecord();
+            selectedDisease = "";
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+            success = false;
+        }
+    }
+
+    private bool IsOutbreakDisease(string disease)
+    {
+        return outbreakDiseases
+            .Any(d => d.Equals(disease, StringComparison.OrdinalIgnoreCase));
+    }
+}
+ *@
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@* @page "/patient-entry"
+@attribute [Authorize(Roles = "UPHCUser")]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using UPHC.SurveillanceDashboard.Data
+@using UPHC.SurveillanceDashboard.Services
+@using UPHC.SurveillanceDashboard.Models
+
+@inject NotificationService NotifService
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AuthenticationStateProvider AuthStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Case Entry</PageTitle>
+
+<div class="container mt-4">
+    <EditForm Model="caseRecord" OnValidSubmit="HandleSave" class="card p-4">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <h4>Enter Case Details (@uphcName)</h4>
+
+        <div class="mb-3">
+            <label>Patient Name</label>
+            <InputText @bind-Value="caseRecord.PatientName" class="form-control"  />
+            <ValidationMessage For="@(() => caseRecord.PatientName)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Phone Number</label>
+            <InputText @bind-Value="caseRecord.Phone" class="form-control" />
+            <ValidationMessage For="@(() => caseRecord.Phone)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Date when the symptoms started</label>
+            <InputDate @bind-Value="caseRecord.OnsetDate" class="form-control" />
+            <ValidationMessage For="@(() => caseRecord.OnsetDate)" />
+        </div>
+
+
+
+
+
+        <div class="mb-3">
+            <label>Date of Patient Visit (Date Reported)</label>
+            <InputDate @bind-Value="caseRecord.DateReported" class="form-control" />
+            <ValidationMessage For="@(() => caseRecord.DateReported)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Symptoms</label>
+            <InputTextArea @bind-Value="caseRecord.Symptoms" class="form-control" rows="3" />
+        </div>
+
+        <!--  Disease Selection -->
+        <div class="mb-3">
+            <label>Dropdown contains Communicable Diseases only(For others select other and please enter Disease Name)</label>
+
+            <InputSelect @bind-Value="selectedDisease" class="form-control" required>
+                <option value="">-- Select Disease --</option>
+
+                @foreach (var d in outbreakDiseases)
+                {
+                    <option value="@d">@d</option>
+                }
+
+                <option value="Other">Other</option>
+            </InputSelect>
+        </div>
+
+        @if (selectedDisease == "Other")
+        {
+            <div class="mb-3">
+                <label>Enter Disease Name</label>
+                <InputText @bind-Value="caseRecord.DiseaseName" class="form-control" required />
+            </div>
+        }
+
+        <div class="mb-3">
+            <label>Address</label>
+            <InputTextArea @bind-Value="caseRecord.AddressOfPatient"
+                           class="form-control"
+                           rows="2"
+                           required />
+        </div>
+
+        <button type="submit" class="btn btn-success btn-lg">
+            Save Case Record
+        </button>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert @(success ? "alert-success" : "alert-danger") mt-3">
+            @message
+        </div>
+    }
+</div>
+
+@code {
+    CaseRecord caseRecord = new();
+    string message = "";
+    bool success = false;
+    string uphcName = "";
+
+    // 
+    string selectedDisease = "";
+
+    // ONLY 34 outbreak diseases (add all here)
+    List<string> outbreakDiseases = new()
+{
+    "Dengue",
+    "Malaria",
+    "Chikungunya",
+    "Zika Virus Disease",
+    "COVID-19",
+    "Influenza (ILI/SARI)",
+    "Tuberculosis",
+    "Measles",
+    "Rubella",
+    "Varicella (Chickenpox)",
+    "Mumps",
+    "Diphtheria",
+    "Pertussis (Whooping Cough)",
+    "Acute Flaccid Paralysis (Polio)",
+    "Meningitis",
+    "Acute Encephalitis Syndrome (AES)/Japanese Encephalitis (JE)",
+    "Cholera",
+    "Acute Diarrhoeal Disease (ADD)",
+    "Enteric Fever (Typhoid)",
+    "Viral Hepatitis A & E",
+    "Hepatitis B",
+    "Hepatitis C",
+    "Leptospirosis",
+    "Scrub Typhus",
+    "Rabies",
+    "Tetanus",
+    "Plague",
+    "Anthrax",
+    "Brucellosis",
+    "Kala-azar (Visceral Leishmaniasis)",
+    "Lymphatic Filariasis",
+    "Leprosy",
+    "HIV/AIDS",
+    "Hand, Foot and Mouth Disease (HFMD)"
+};
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        var appUser = await UserManager.GetUserAsync(user);
+
+        if (appUser?.FacilityId != null)
+        {
+            using var db = DbFactory.CreateDbContext();
+
+            var facility = await db.Facilities.FindAsync(appUser.FacilityId.Value);
+            uphcName = facility?.facilityName ?? "Unknown Facility";
+        }
+    }
+
+    private async Task HandleSave()
+    {
+        try
+        {
+            using var db = DbFactory.CreateDbContext();
+
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+
+            var appUser = await UserManager.GetUserAsync(user);
+
+            if (appUser == null)
+            {
+                message = "User not found!";
+                success = false;
+                return;
+            }
+
+            if (appUser.FacilityId == null)
+            {
+                message = "Facility not assigned to user!";
+                success = false;
+                return;
+            }
+
+            //  Assign disease properly
+            if (selectedDisease != "Other")
+            {
+                caseRecord.DiseaseName = selectedDisease;
+            }
+
+            //  Assign Facility
+            caseRecord.FacilityId = appUser.FacilityId.Value;   
+            caseRecord.UserId = appUser.Id;
+
+            if (caseRecord.DateReported == default)
+            {
+                message = "Please select date of visit!";
+                success = false;
+                return;
+            }
+
+            if (caseRecord.DateReported > DateTime.Now)
+            {
+                message = "Date of visit cannot be in the future!";
+                success = false;
+                return;
+            }
+            caseRecord.CreatedDate = DateTime.Now;
+         // caseRecord.DateReported = DateTime.Now;  **patient visit date must be manually entered 
+            caseRecord.Status = CaseStatus.Suspected;
+
+            db.CaseRecords.Add(caseRecord);
+            await db.SaveChangesAsync();
+
+            // ALWAYS refresh dashboard (ALL diseases)
+            await NotifService.NotifyDashboardUpdate();
+
+            //  Notification ONLY for outbreak diseases
+            if (IsOutbreakDisease(caseRecord.DiseaseName))
+            {
+                await NotifService.SendNotification(caseRecord.Id, "Suspected");
+                message = $"Case saved. ALERT sent for {caseRecord.DiseaseName}!";
+            }
+            else
+            {
+                message = "Case saved (non-outbreak disease).";
+            }
+
+            success = true;
+
+            // Reset
+            caseRecord = new CaseRecord();
+            selectedDisease = "";
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+            success = false;
+        }
+    }
+
+    
+    private bool IsOutbreakDisease(string disease)
+    {
+        return outbreakDiseases
+            .Any(d => d.Equals(disease, StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+
+
+
+
+
+
+
+ *@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@* @page "/patient-entry"
+@attribute [Authorize(Roles = "UPHCUser")]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using UPHC.SurveillanceDashboard.Data
+@using UPHC.SurveillanceDashboard.Services
+@using UPHC.SurveillanceDashboard.Models
+
+@inject NotificationService NotifService
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AuthenticationStateProvider AuthStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Case Entry</PageTitle>
+
+<div class="container mt-4">
+    <EditForm Model="caseRecord" OnValidSubmit="HandleSave" class="card p-4">
+        <h4>Enter Case Details (@uphcName)</h4>
+
+        <div class="mb-3">
+            <label>Patient Name</label>
+            <InputText @bind-Value="caseRecord.PatientName" class="form-control" />
+        </div>
+
+        <div class="mb-3">
+            <label>Phone Number</label>
+            <InputText @bind-Value="caseRecord.Phone" class="form-control" />
+        </div>
+
+        <div class="mb-3">
+            <label>Symptoms</label>
+            <InputTextArea @bind-Value="caseRecord.Symptoms" class="form-control" rows="3" />
+        </div>
+
+        <div class="mb-3">
+            <label>Disease Name</label>
+            <InputText @bind-Value="caseRecord.DiseaseName" class="form-control" />
+        </div>
+
+        <div class="mb-3 form-check">
+            <InputCheckbox @bind-Value="caseRecord.IsCommunicable" class="form-check-input" />
+            <label class="form-check-label">Communicable Disease?</label>
+        </div>
+
+        <button type="submit" class="btn btn-success btn-lg">
+            Save Case Record
+        </button>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert @(success ? "alert-success" : "alert-danger") mt-3">
+            @message
+        </div>
+    }
+</div>
+
+
+@code {
+    CaseRecord caseRecord = new();
+    string message = "";
+    bool success = false;
+    string uphcName = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        var appUser = await UserManager.GetUserAsync(user);
+
+        if (appUser?.UPHCId != null)
+        {
+            using var db = DbFactory.CreateDbContext();
+
+            var uphc = await db.UPHCs.FindAsync(appUser.UPHCId.Value);
+            uphcName = uphc?.Name ?? "Unknown UPHC";
+        }
+    }
+
+
+
+
+    private async Task HandleSave()
+    {
+        try
+        {
+            using var db = DbFactory.CreateDbContext();
+
+            // 👤 Get logged-in user
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+
+            var appUser = await UserManager.GetUserAsync(user);
+
+            if (appUser == null)
+            {
+                message = "User not found!";
+                success = false;
+                return;
+            }
+
+            if (appUser.UPHCId == null)
+            {
+                message = "UPHC not assigned to user!";
+                success = false;
+                return;
+            }
+
+            // 🔥 Assign UPHC dynamically
+            caseRecord.UPHCId = appUser.UPHCId.Value;
+
+            caseRecord.UserId = appUser.Id;
+            caseRecord.CreatedDate = DateTime.Now;
+            caseRecord. DateReported = DateTime.Now;
+            caseRecord.Status = CaseStatus.Suspected;
+
+            // 💾 Save CaseRecord
+            db.CaseRecords.Add(caseRecord);
+            await db.SaveChangesAsync();
+
+            // 🔴 Notification
+            if (caseRecord.IsCommunicable)
+            {
+                await NotifService.SendNotification(caseRecord.Id, "NewCase");
+                message = $"Case saved. ALERT sent for {caseRecord.DiseaseName}!";
+            }
+            else
+            {
+                message = $"Case saved (non-communicable).";
+            }
+
+            success = true;
+
+            // 🔄 Reset form
+            caseRecord = new CaseRecord();
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+            success = false;
+        }
+    }
+}
+
+ *@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@* @page "/patient-entry"
+@attribute [Authorize(Roles = "UPHCUser")]
+@inject NotificationService NotifService
+@inject IDbContextFactory<AppDbContext> DbFactory
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.EntityFrameworkCore
+@using UPHC.SurveillanceDashboard.Data
+@using UPHC.SurveillanceDashboard.Services
+@using UPHC.SurveillanceDashboard.Models
+@inject NavigationManager Navigation
+@using Microsoft.AspNetCore.Identity;
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Patient Entry</PageTitle>
+
+<div class="container mt-4">
+    <EditForm Model="patient" OnValidSubmit="HandleSave" class="card p-4">
+        <h4>Enter Patient Details (UPHC1)</h4>
+        <div class="mb-3">
+            <label>Patient Name</label>
+            <InputText @bind-Value="patient.Name" class="form-control" />
+        </div>
+        <div class="mb-3">
+            <label>Phone Number</label>
+            <InputText @bind-Value="patient.Phone" class="form-control" />
+        </div>
+        <div class="mb-3">
+            <label>Symptoms</label>
+            <InputTextArea @bind-Value="patient.Symptoms" class="form-control" rows="3" />
+        </div>
+        <div class="mb-3">
+            <label>Disease Name</label>
+            <InputText @bind-Value="patient.DiseaseName" class="form-control" />
+        </div>
+        <div class="mb-3 form-check">
+            <InputCheckbox @bind-Value="patient.IsCommunicable" class="form-check-input" />
+            <label class="form-check-label">Communicable Disease?</label>
+        </div>
+        <button type="submit" class="btn btn-success btn-lg">Save Patient Record</button>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert @(success ? "alert-success" : "alert-info") mt-3">@message</div>
+    }
+</div>
+
+@code {
+    CaseRecord patient = new() { UPHCId = 1 };  // UPHC1 hardcoded for demo
+    string message = "";
+    bool success = false;
+
+    private async Task HandleSave()
+    {
+        try
+        {
+            using var db = DbFactory.CreateDbContext();
+            
+            // Save patient record
+
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+            patient.UserId = user.Identity?.Name ?? "DemoUser";
+
+
+            patient.CreatedDate = DateTime.Now;
+          //  patient.UserId = User.Identity?.Name ?? "DemoUser";
+            db.Patients.Add(patient);
+            await db.SaveChangesAsync();
+
+            UPHC? uphc = await db.UPHCs.FindAsync(patient.UPHCId);
+            string uphcName = uphc?.Name ?? "Unknown UPHC";
+
+            // CRITICAL: TRIGGER NOTIFICATION IF COMMUNICABLE
+            if (patient.IsCommunicable)
+            {
+                await NotifService.SendNotification(uphcName, patient.DiseaseName);
+                message = $"Patient '{patient.Name}' saved. ALERT: {patient.DiseaseName} notification sent to Analyst!";
+            }
+            else
+            {
+                message = $"Patient '{patient.Name}' saved (non-communicable).";
+            }
+
+            success = true;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+            success = false;
+        }
+    }
+} *@

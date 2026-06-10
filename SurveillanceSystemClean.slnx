@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Surveillance.Application.Tests/Surveillance.Application.Tests.csproj" />
+  <Project Path="Surveillance.Application/Surveillance.Application.csproj" />
+  <Project Path="Surveillance.Domain/Surveillance.Domain.csproj" />
+  <Project Path="Surveillance.Infrastructure.Tests/Surveillance.Infrastructure.Tests.csproj" />
+  <Project Path="Surveillance.Infrastructure/Surveillance.Infrastructure.csproj" />
+  <Project Path="Surveillance.Presentation/UPHC.SurveillanceDashboard.csproj" />
+</Solution>

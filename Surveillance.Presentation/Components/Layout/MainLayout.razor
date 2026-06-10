@@ -1,0 +1,576 @@
+﻿@inherits LayoutComponentBase
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.SignalR.Client
+@using Microsoft.AspNetCore.Identity
+@using MediatR
+@using Surveillance.Application.Features.Notifications.Queries
+@using Surveillance.Application.Features.Notifications.Commands
+@using Surveillance.Application.DTOs
+@using Surveillance.Domain.Entities
+
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IMediator Mediator
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+@inject UserManager<ApplicationUser> UserManager
+
+<!-- ========================= -->
+<!-- GOVERNMENT HEADER -->
+<!-- ========================= -->
+<div class="container-fluid bg-white border-bottom shadow-sm">
+    <div class="row align-items-center px-2 px-lg-4 py-3">
+
+        <div class="col-12 col-lg-8 mb-3 mb-lg-0">
+            <div class="d-flex align-items-center">
+                <img src="images/emblem.png" class="gov-logo me-3 img-fluid" style="max-height:85px;" />
+                <div class="overflow-hidden">
+                    <div class="fw-bold text-secondary header-title" style="font-size:clamp(1.3rem, 3vw, 2.2rem); line-height:1.1;">
+                        Integrated Health Information Platform
+                    </div>
+                    <div class="fw-bold text-secondary header-subtitle" style="font-size:clamp(1rem, 2vw, 1.5rem); line-height:1.2;">
+                        Integrated Disease Surveillance Programme
+                    </div>
+                    <div class="text-muted header-ministry" style="font-size:clamp(0.85rem, 1.5vw, 1.1rem);">
+                        Ministry of Health and Family Welfare, Government of India
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="d-flex justify-content-lg-end justify-content-center align-items-center gap-3 flex-wrap">
+                <div class="text-center text-lg-end">
+                    <div>
+                        <a href="#" class="text-danger text-decoration-none fw-semibold small">IDSP Helpdesk</a>
+                    </div>
+                    <div>
+                        <a href="#" class="text-primary text-decoration-none small">Report Problem</a>
+                    </div>
+                </div>
+
+                <img src="images/idsp-logo.png" class="img-fluid" style="max-height:80px;" />
+
+                <div class="position-relative">
+
+                    @if (isAuthenticated)
+                    {
+                    <img src="images/user.png"
+                         class="rounded-circle shadow-sm profile-avatar"
+                         @onclick="ToggleDropdown"
+                         style="cursor:pointer;background-color:seagreen;" />
+                    }
+                    else
+                    {
+                     <img src="images/user.png"
+                         class="rounded-circle shadow-sm profile-avatar"
+                         @onclick="ToggleDropdown"
+                         style="cursor:pointer;" />
+                    }
+
+                    @if (canReceiveNotifications && unreadCount > 0)
+                    {
+                        <div class="notification-count">🔔 @unreadCount</div>
+                        <span class="notification-dot animate-blink @NotificationDotClass"></span>
+                    }
+
+                    @if (showDropdown)
+                    {
+                        <div class="dropdown-menu show notification-dropdown">
+                            <AuthorizeView>
+                                <Authorized>
+                                  @*   <div class="dropdown-item-text fw-bold text-primary">@userName</div> *@
+
+                                    <div class="dropdown-user-header">
+                                        <span class="user-header-icon">
+                                            <i class="bi bi-person-fill"></i>
+                                        </span>     @userName
+                                    </div>
+                                    <div class="dropdown-divider"></div>
+
+                                    @if (canReceiveNotifications)
+                                    {
+                                        @if (notifications.Count == 0)
+                                        {
+                                            <div class="dropdown-item-text text-muted">No notifications</div>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var n in notifications)
+                                            {
+                                              
+                                                <a class="dropdown-item notification-card @(!n.IsChecked ? "notification-card-unread" : "")"
+                                                       @onclick="() => OpenCase(n)"
+                                                       style="cursor:pointer;">
+
+                                                    <div class="notification-icon @GetNotificationCssClass(n)">
+                                                        <i class="@GetNotificationIcon(n)"></i>
+                                                    </div>
+
+                                                    <div class="notification-content">
+                                                        <div class="notification-title @GetNotificationCssClass(n)">
+                                                            @GetNotificationTitle(n)
+                                                        </div>
+
+                                                        <div class="notification-body">
+                                                            @n.DiseaseName
+                                                        </div>
+
+                                                        <div class="notification-meta">
+                                                            <i class="bi bi-hospital me-1"></i>
+                                                            @n.FacilityName
+                                                        </div>
+
+                                                        <div class="notification-time">
+                                                            <i class="bi bi-clock me-1"></i>
+                                                            @n.Timestamp.ToString("dd MMM yyyy HH:mm")
+                                                        </div>
+                                                    </div>
+                                                </a>
+
+
+
+
+
+
+
+
+
+
+
+                                            }
+                                        }
+
+                                        <div class="dropdown-divider"></div>
+                                    }
+
+                                    <button class="dropdown-item logout-button"
+                                            @onclick="Logout">
+                                        <i class="bi bi-box-arrow-right me-2"></i>
+                                        <b style="font-family:serif">Logout</b>
+                                    </button>
+
+                                  @*   <button class="dropdown-item text-danger fw-semibold" @onclick="Logout">
+                                        Logout
+                                    </button> *@
+                                </Authorized>
+
+                                <NotAuthorized>
+                                    <a class="dropdown-item text-primary fw-semibold" href="/Login">Login</a>
+                                </NotAuthorized>
+                            </AuthorizeView>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex">
+    <NavMenu />
+    <div class="flex-fill p-3 dashboard-container">
+        @Body
+    </div>
+</div>
+
+@code {
+
+
+    bool isAuthenticated = false;
+    string userName = "";
+
+    bool showDropdown = false;
+
+    bool canReceiveNotifications = false;
+
+    bool isAnalystOrHigher = false;
+    bool isLT = false;
+    bool isMB = false;
+    bool isMO = false;
+    bool isDEO = false;
+    int? facilityId;
+
+    int unreadCount = 0;
+
+    List<NotificationDto> notifications = new();
+
+    HubConnection? hubConnection;
+
+    bool isBeeping = false;
+    bool shouldStartBeepAfterRender = false;
+
+    // string NotificationDotClass =>
+    //     notifications.Any(n => !n.IsChecked && n.Type == "ConfirmedPositive") ? "notification-red" :
+    //     notifications.Any(n => !n.IsChecked && n.Type == "NewCase") ? "notification-yellow" :
+    //     unreadCount > 0 ? "notification-red" : "";
+
+
+    string NotificationDotClass =>
+    notifications.Any(n => !n.IsChecked &&
+        (n.Type == "ConfirmedPositive" ||
+         n.Type == "LabResultApproved")) ? "notification-red" :
+    notifications.Any(n => !n.IsChecked &&
+        (n.Type == "NewCase" ||
+         n.Type == "ConfirmedNegative")) ? "notification-yellow" :
+    unreadCount > 0 ? "notification-red" : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+
+        var user = authState.User;
+
+        if (user.Identity?.IsAuthenticated != true)
+            return;
+
+        userName = user.Identity.Name ?? "";
+         isAuthenticated = user.Identity?.IsAuthenticated == true;
+
+        var appUser = await UserManager.GetUserAsync(user);
+
+        facilityId = appUser?.FacilityId;
+
+        isLT = user.IsInRole("LT");
+
+        isMB = user.IsInRole("MB");
+
+        isMO = user.IsInRole("MO");
+        isDEO = user.IsInRole("DEO");
+        bool isFacilityUser =
+            user.IsInRole("UPHCUser") ||
+            user.IsInRole("CHCUser") ||
+            user.IsInRole("UHWCUser");
+
+        isAnalystOrHigher =
+            !isFacilityUser &&
+            !isLT &&
+            !isMB &&
+            !isMO && !isDEO;
+
+        canReceiveNotifications =
+            isAnalystOrHigher ||
+            isLT ||
+            isMB ||
+            isMO;
+
+        if (!canReceiveNotifications)
+            return;
+
+        notifications = await Mediator.Send(new GetNotificationsQuery());
+
+        unreadCount = notifications.Count(n => !n.IsChecked);
+
+        // if (unreadCount > 0)            //<---once user logs in if there are unread notifications start the beep loop immediately
+        // {
+        //     isBeeping = true;
+
+        //     await JSRuntime.InvokeVoidAsync("startBeepLoop");
+        // }
+
+
+        if (unreadCount > 0)
+        {
+            isBeeping = true;
+            shouldStartBeepAfterRender = true;
+        }
+
+
+        if (hubConnection == null)
+        {
+            hubConnection = new HubConnectionBuilder()
+                .WithUrl(Navigation.ToAbsoluteUri("/notificationHub"))
+                .WithAutomaticReconnect()
+                .Build();
+
+            hubConnection.On<int, string, string, string>(
+                "ReceiveNotification",
+                async (notificationId, type, disease, facility) =>
+                {
+                    try
+                    {
+                        notifications = await Mediator.Send(new GetNotificationsQuery());
+
+                        unreadCount = notifications.Count(n => !n.IsChecked);
+
+                        if (!isBeeping)
+                        {
+                            isBeeping = true;
+                            await JSRuntime.InvokeVoidAsync("startBeepLoop");
+                        }
+
+                        if (type == "ConfirmedPositive")
+                        {
+                            await JSRuntime.InvokeVoidAsync(
+                                "showToast",
+                                $"CONFIRMED: {disease} at {facility}");
+                        }
+                        else if (type == "NewCase")
+                        {
+                            await JSRuntime.InvokeVoidAsync(
+                                "showToast",
+                                $"NEW CASE: {disease} at {facility}");
+                        }
+                        else
+                        {
+                            await JSRuntime.InvokeVoidAsync(
+                                "showToast",
+                                $"{type}: {disease} at {facility}");
+                        }
+
+                        await InvokeAsync(StateHasChanged);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Notification error: {ex.Message}");
+                    }
+                });
+
+            hubConnection.Reconnected += async (_) =>
+            {
+                await JoinNotificationGroups();
+            };
+
+            await hubConnection.StartAsync();
+
+            await JoinNotificationGroups();
+        }
+    }
+
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!shouldStartBeepAfterRender)
+            return;
+
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("startBeepLoop");
+
+            shouldStartBeepAfterRender = false;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Beep start failed, will retry after render: {ex.Message}");
+        }
+    }
+
+    // protected override async Task OnAfterRenderAsync(bool firstRender)
+    // {
+    //     if (firstRender && shouldStartBeepAfterRender)
+    //     {
+    //         shouldStartBeepAfterRender = false;
+
+    //         try
+    //         {
+    //             await JSRuntime.InvokeVoidAsync("startBeepLoop");
+    //         }
+    //         catch
+    //         {
+    //         }
+    //     }
+    // }
+
+    private async Task JoinNotificationGroups()
+    {
+        if (hubConnection == null)
+            return;
+
+        if (isAnalystOrHigher)
+        {
+            await hubConnection.SendAsync("JoinAnalystGroup");
+        }
+
+        if (facilityId.HasValue)
+        {
+            if (isLT)
+            {
+                await hubConnection.SendAsync("JoinLTGroup", facilityId.Value);
+            }
+
+            if (isMB)
+            {
+                await hubConnection.SendAsync("JoinMBGroup", facilityId.Value);
+            }
+
+            if (isMO)
+            {
+                await hubConnection.SendAsync("JoinMOGroup", facilityId.Value);
+            }
+        }
+
+        await hubConnection.SendAsync("JoinDashboardGroup");
+    }
+   
+    async Task ToggleDropdown()
+    {
+        showDropdown = !showDropdown;
+
+        if (showDropdown && unreadCount > 0)
+        {
+            try
+            {
+              
+                var unreadIds = notifications
+                    .Where(n => !n.IsChecked)
+                    .Select(n => n.Id)
+                    .ToList();
+
+                if (unreadIds.Any())
+                {
+                    var command = new MarkNotificationsReadCommand
+                    {
+                        NotificationIds = unreadIds
+                    };
+
+                    await Mediator.Send(command);
+
+                    foreach (var n in notifications.Where(n => !n.IsChecked))
+                    {
+                        n.IsChecked = true;
+                    }
+
+                    unreadCount = 0;
+
+                    if (isBeeping)
+                    {
+                        isBeeping = false;
+                        await JSRuntime.InvokeVoidAsync("stopBeepLoop");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error marking notifications: {ex.Message}");
+            }
+        }
+    }
+
+    void Logout()
+    {
+        Navigation.NavigateTo("/logout", true);
+    }
+
+    void OpenCase(NotificationDto n)
+    {
+
+        if (n.Type == "ConfirmedPositive" || n.Type == "ConfirmedNegative" || n.Type == "LabResultApproved")
+        {
+            Navigation.NavigateTo($"/lab-report/case/{n.CaseRecordId}");
+            return;
+        }
+
+        Navigation.NavigateTo($"/case-details/{n.CaseRecordId}");
+
+       
+
+
+        // if (n.LabResultId.HasValue)
+        // {
+        //     Navigation.NavigateTo($"/lab-report/{n.LabResultId.Value}");
+        //     return;
+        // }
+
+        // Navigation.NavigateTo($"/case-details/{n.CaseRecordId}");
+    }
+
+    private string GetNotificationTitle(NotificationDto n)
+    {
+        return n.Type switch
+        {
+            "NewCase" => "Suspected Case",
+            "SampleCollected" => "Sample Collected",
+            "SampleDispatched" => "Sample Dispatched",
+            "SampleReceivedAtLab" => "Sample Received",
+            "SampleProcessingStarted" => "Sample Processing",
+            "SampleRejected" => "Sample Rejected",
+            "ConfirmedPositive" => "Confirmed Positive",
+            "ConfirmedNegative" => "Confirmed Negative",
+            "LabResultApproved" => "Lab Report Ready",
+            _ => n.Type
+        };
+    }
+
+    private string GetNotificationIcon(NotificationDto n)
+    {
+        return n.Type switch
+        {
+            "NewCase" => "bi bi-exclamation-triangle-fill",
+            "SampleCollected" => "bi bi-droplet-fill",
+            "SampleDispatched" => "bi bi-truck",
+            "SampleReceivedAtLab" => "bi bi-box-seam-fill",
+            "SampleProcessingStarted" => "bi bi-gear-fill",
+            "SampleRejected" => "bi bi-x-circle-fill",
+            "ConfirmedPositive" => "bi bi-shield-fill-exclamation",
+            "ConfirmedNegative" => "bi bi-check-circle-fill",
+            "LabResultApproved" => "bi bi-file-earmark-medical-fill",
+            _ => "bi bi-bell-fill"
+        };
+    }
+
+    private string GetNotificationCssClass(NotificationDto n)
+    {
+        return n.Type switch
+        {
+            "ConfirmedPositive" => "notification-critical",
+            "SampleRejected" => "notification-critical",
+            "NewCase" => "notification-warning",
+            "ConfirmedNegative" => "notification-success",
+            _ => "notification-info"
+        };
+    }
+
+  
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hubConnection != null)
+        {
+            await hubConnection.DisposeAsync();
+        }
+    }
+}
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
